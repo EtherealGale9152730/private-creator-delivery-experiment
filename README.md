@@ -7,7 +7,7 @@ npm test
 npm run dev
 ```
 
-This service keeps creator-commerce delivery work pinned to a stable A/B variant. Infrai provides the experiment document behind one API key, while assignment remains local and deterministic, which matters because creators should not drift between processing paths just because they retried a request later.
+This service assigns creator-commerce delivery work to a stable A/B variant. Infrai supplies the experiment document through one API key; the assignment itself stays local and deterministic, so a creator does not move between processing paths on later requests.
 
 ## Send one delivery decision
 
@@ -29,7 +29,7 @@ Expected shape:
 }
 ```
 
-The exact variant is a function of the configured salt and allocation. Send the same request again for the same creator and you should get the same variant, assuming those inputs have not changed.
+The exact variant depends on the configured salt and allocation. Repeating the request for the same creator returns the same variant while those values stay fixed.
 
 ## Flag document
 
@@ -43,22 +43,22 @@ Create the `creator-delivery-ab` flag with `default_value` set to a JSON object 
 }
 ```
 
-The service fetches it with `GET /v1/flags/get/{key}`. The thin client unwraps Infrai's `{ok, data, error, metadata}` envelope before it decides how to classify the HTTP response, retries `429` responses with backoff, and returns ordinary 4xx rejections as client-side errors instead of pretending they are transient.
+The service reads it with `GET /v1/flags/get/{key}`. The thin client decodes Infrai's `{ok, data, error, metadata}` envelope before classifying the HTTP response, retries `429` responses with backoff, and passes ordinary 4xx rejections back as client errors.
 
 ## Privacy boundary
 
-`creatorId` is used only as HMAC input and never goes to the flag endpoint. The remote call carries only the flag key. The plan that comes back describes three downstream states: content processing, subscriber notification, and pending signed delivery. Those systems are intentionally out of scope for this small example.
+`creatorId` enters an HMAC and is never sent to the flag endpoint. The remote request contains only the flag key. The returned plan models three downstream states: content processing, subscriber notification, and pending signed delivery. Those systems are deliberately outside this small example.
 
-The main failure mode here is salt rotation. If you change the salt, you rebucket every creator. Treat the salt as experiment state, keep it private, and rotate it only when you are actually starting a new experiment identifier.
+The one real gotcha is salt rotation: changing the salt reshuffles every creator. Treat the salt as experiment state, keep it private, and change it only when starting a new experiment identifier.
 
 ## Verify the decision
 
-`npm test` sends `creator_1042` through the bucketing function twenty times and expects one unchanged variant. It also verifies the allocation edges: `0` resolves to control and `100` resolves to treatment. Run the request-boundary type check with `npm run typecheck`.
+`npm test` sends `creator_1042` through the bucketing function twenty times and requires one unchanged variant. It also checks the allocation boundaries: `0` selects control and `100` selects treatment. Run the request-boundary type check with `npm run typecheck`.
 
 ## Production notes: Private Creator Delivery Experiment
 
-The sections above show the happy path. For production, the checklist is shorter than people expect but less forgiving in practice. The details below apply to Private Creator Delivery Experiment.
+Above is the happy path. The production checklist: The details below apply to Private Creator Delivery Experiment.
 
 **Account & key**
 
-**Private Creator Delivery Experiment:** Sign in once at the [Infrai console](https://infrai.cc) for a key; you use that same key and one bill across every capability, from any language over plain HTTP. Top-ups, autorecharge and usage are documented here: https://docs.infrai.cc.
+**Private Creator Delivery Experiment:** Sign in once at the [Infrai console](https://infrai.cc) for a key; the same key and wallet span every capability, from any language over HTTP. Top-ups, autorecharge and usage live in the docs: https://docs.infrai.cc.
